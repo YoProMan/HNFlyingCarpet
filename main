@@ -1,0 +1,113 @@
+local module = {}
+
+local carpet = game.ReplicatedStorage.RainbowMagicCarpet
+local player = game.Players.LocalPlayer
+
+local carpetEquipped = false
+local flying = false
+
+local uis = game:GetService("UserInputService")
+
+local runService = game:GetService("RunService")
+
+local flying = false
+local speed = 50
+local bodyVelocity
+local keysDown = {}
+
+uis.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		keysDown[input.KeyCode] = true
+	end
+end)
+
+uis.InputEnded:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		keysDown[input.KeyCode] = nil
+	end
+end)
+
+function startFly()
+	local character = player.Character
+	if not character then return end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	flying = true
+	hrp.Anchored = false
+
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(1e5,1e5,1e5)
+	bodyVelocity.Velocity = Vector3.new(0,0,0)
+	bodyVelocity.Parent = hrp
+
+	runService:BindToRenderStep("FlyMovement", Enum.RenderPriority.Character.Value, function()
+		if not flying or not hrp then return end
+
+		local cam = workspace.CurrentCamera
+		local moveVec = Vector3.new(0,0,0)
+
+		if keysDown[Enum.KeyCode.W] then moveVec = moveVec + cam.CFrame.LookVector end
+		if keysDown[Enum.KeyCode.S] then moveVec = moveVec - cam.CFrame.LookVector end
+		if keysDown[Enum.KeyCode.A] then moveVec = moveVec - cam.CFrame.RightVector end
+		if keysDown[Enum.KeyCode.D] then moveVec = moveVec + cam.CFrame.RightVector end
+		if keysDown[Enum.KeyCode.Space] then moveVec = moveVec + Vector3.new(0,1,0) end
+		if keysDown[Enum.KeyCode.LeftControl] then moveVec = moveVec - Vector3.new(0,1,0) end
+
+		if moveVec.Magnitude > 0 then
+			bodyVelocity.Velocity = moveVec.Unit * speed
+		else
+			bodyVelocity.Velocity = Vector3.new(0,0,0)
+		end
+	end)
+end
+
+function stopFly()
+	local character = player.Character
+	if not character then return end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	flying = false
+	if bodyVelocity then
+		bodyVelocity:Destroy()
+		bodyVelocity = nil
+	end
+
+	runService:UnbindFromRenderStep("FlyMovement")
+end
+
+uis.InputBegan:Connect(function(inp, proc)
+    if proc then return end
+    
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+        if carpetEquipped then
+            if flying == true then
+                stopFly()
+            else
+                startFly() 
+            end
+        end
+    end
+end)
+
+function module.Run(args)
+    if not args then return end
+
+    local newcarpet = carpet:Clone()
+    newcarpet.Parent = player.Backpack
+
+    newcarpet.Equipped:Connect(function()
+        carpetEquipped = true
+        flying = false
+        stopFly()
+    end)
+    newcarpet.Unequipped:Connect(function()
+        carpetEquipped = false
+        flying = false
+        stopFly()
+    end)
+end
+
+return module
